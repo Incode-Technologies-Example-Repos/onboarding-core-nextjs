@@ -10,7 +10,11 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@incodetech/welcome": "^1.72.0-20240603210337.0",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@incodetech/welcome": "1.91.0",
+    "@mui/icons-material": "^9.3.1",
+    "@mui/material": "^9.3.1",
     "next": "14.2.2",
     "react": "^18",
     "react-dom": "^18"

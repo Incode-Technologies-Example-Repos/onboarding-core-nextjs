@@ -1,56 +1,29 @@
 'use client';
-import { useEffect, useRef } from "react";
-import { create } from "@incodetech/welcome";
+import { useEffect, useRef, useState } from "react";
 
 function Incode({ session, baseUrl }:UserConsentPropTypes) {
     const containerRef = useRef<HTMLDivElement>(null);
-    const isMounted = useRef(false);
-    let isOnboardingFinished = false;
-    let incode: any; 
+    const captureHandleRef = useRef<{ close: () => void } | null>(null);
+    const [isOnboardingFinished, setIsOnboardingFinished] = useState(false);
 
     useEffect(() => {
-        incode = create({
-              apiURL: baseUrl
+        if (!window.OnBoarding || !session?.token || !containerRef.current) {
+          return;
+        }
+
+        setIsOnboardingFinished(false);
+
+        const incode = window.OnBoarding.create({
+            apiURL: baseUrl
         });
-        console.log(incode)
-        
-        if (incode && isMounted.current) {
-            return;
-        }
 
-        function captureIdFrontSide() {
-            incode.renderCamera("front", containerRef.current, {
-                token: session,
-                numberOfTries: 3,
-                onSuccess: captureIdBackSide,
-                onError: console.log,
-                showTutorial: true
-            })
-        }
-
-        function captureIdBackSide() {
-            incode.renderCamera("back", containerRef.current, {
-                token: session,
-                numberOfTries: 3,
-                onSuccess: processId,
-                onError: console.log,
-                showTutorial: true
-            })
-        }
-
-        function captureDocument() {
-          incode.renderCamera("document", containerRef.current, {
-              onSuccess: (evt: any) => {
-                console.log(evt);
-                finishOnboarding();
-              },
-              onError: console.log,
-              token: session,
-              showTutorial: true,
-              onLog: console.log,
-              numberOfTries: 3,
-              nativeCamera:true
-          });
+        function captureId() {
+            captureHandleRef.current?.close();
+            captureHandleRef.current = incode.renderCaptureId(containerRef.current!, {
+              session: session,
+              onSuccess: processId,
+              onError: console.log
+            });
         }
 
         function processId() {
@@ -62,18 +35,27 @@ function Incode({ session, baseUrl }:UserConsentPropTypes) {
               console.log(error);
             });
         }
-        
+
         function captureSelfie() {
-          incode.renderCamera("selfie", containerRef.current, {
-            token: session,
-            numberOfTries: 3,
-            onSuccess: captureDocument,
-            onError: console.log,
-            showTutorial: true,
-          });
+          incode.renderCaptureFace(containerRef.current, {
+              session: session,
+              onSuccess: processFace,
+              onError: console.log
+            });
+        }
+
+        function processFace() {
+          return incode.processFace(session)
+            .then(() => {
+              finishOnboarding();
+            })
+            .catch((error: any) => {
+              console.log(error);
+            });
         }
         
         function finishOnboarding() {
+          setIsOnboardingFinished(true);
           incode
             .getFinishStatus(null, { token: session.token })
             .then((response: any) => {
@@ -85,27 +67,29 @@ function Incode({ session, baseUrl }:UserConsentPropTypes) {
         }
 
         function saveDeviceData() {
-          console.log('incode:', incode)
           incode.sendGeolocation({ token: session.token });
           incode.sendFingerprint({ token: session.token });
-          captureIdFrontSide();
+          captureId();
         }
         
         saveDeviceData();
 
-        isMounted.current = true;
+        return () => {
+          captureHandleRef.current?.close();
+          captureHandleRef.current = null;
+          if (containerRef.current) {
+            containerRef.current.innerHTML = "";
+          }
+        };
 
-    }, [session]);
+    }, [session, baseUrl]);
     
     return <>
         {!session && (
           <p>Starting session...</p>
         )}
-        <div ref={containerRef}></div>
-        {
-          !isOnboardingFinished && (
-            <p>Onboarding Finished.</p>
-        )}
+        <div ref={containerRef} className="incode-sdk-surface"></div>
+        {isOnboardingFinished && <p>Onboarding Finished.</p>}
     </>;
 }
 
@@ -119,6 +103,14 @@ type SessionType = {
   interviewId?: string,
   uuid?: string
 };
+
+declare global {
+  interface Window {
+    OnBoarding?: {
+      create: (options: { apiURL: string }) => any;
+    };
+  }
+}
 
 export { Incode };
 export type { SessionType };

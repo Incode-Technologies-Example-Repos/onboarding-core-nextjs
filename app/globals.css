@@ -26,6 +26,11 @@ body {
     rgb(var(--background-start-rgb));
 }
 
+.incode-sdk-surface,
+.incode-sdk-surface > div {
+  background-color: #fff !important;
+}
+
 @layer utilities {
   .text-balance {
     text-wrap: balance;
